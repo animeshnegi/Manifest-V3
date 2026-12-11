@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Referer Video Downloader",
+  "version": "1.0.0",
+  "description": "Download HTML5 video files while sending the page's Referer header.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "downloads",
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Referer Video Downloader",
+    "default_popup": "popup.html"
+  }
+}
