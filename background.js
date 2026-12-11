@@ -1,10 +1,10 @@
 const RULE_ID_BASE = 100000;
-const activeDownloads = new Map();
+const DOWNLOAD_RULES_KEY = "activeDownloadRules";
 
 function validHttpUrl(value) {
   try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
   }
@@ -16,9 +16,7 @@ function makeRuleId() {
 
 async function removeRule(ruleId) {
   try {
-    await chrome.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: [ruleId]
-    });
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [ruleId] });
   } catch (error) {
     console.warn("Could not remove temporary request rule:", error);
   }
@@ -33,10 +31,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       throw new Error("Enter valid HTTP or HTTPS video and page URLs.");
     }
 
-    const target = new URL(url);
     const ruleId = makeRuleId();
-
-    // Match this video URL and attach the original page URL as Referer.
     await chrome.declarativeNetRequest.updateDynamicRules({
       addRules: [{
         id: ruleId,
@@ -50,7 +45,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         },
         condition: {
           urlFilter: url,
-          resourceTypes: ["main_frame", "sub_frame", "stylesheet", "script", "image", "font", "object", "xmlhttprequest", "ping", "csp_report", "media", "websocket", "other"]
+          resourceTypes: [
+            "main_frame", "sub_frame", "stylesheet", "script", "image",
+            "font", "object", "xmlhttprequest", "ping", "csp_report",
+            "media", "websocket", "other"
+          ]
         }
       }]
     });
@@ -59,7 +58,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const options = { url, conflictAction: "uniquify", saveAs: true };
       if (filename?.trim()) options.filename = filename.trim();
       const downloadId = await chrome.downloads.download(options);
-      activeDownloads.set(downloadId, ruleId);
+      const stored = await chrome.storage.session.get(DOWNLOAD_RULES_KEY);
+      const mappings = stored[DOWNLOAD_RULES_KEY] || {};
+      mappings[String(downloadId)] = ruleId;
+      await chrome.storage.session.set({ [DOWNLOAD_RULES_KEY]: mappings });
       sendResponse({ ok: true, downloadId });
     } catch (error) {
       await removeRule(ruleId);
@@ -75,9 +77,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.downloads.onChanged.addListener(async delta => {
   if (!delta.id || !delta.state) return;
   if (delta.state.current !== "complete" && delta.state.current !== "interrupted") return;
-  const ruleId = activeDownloads.get(delta.id);
-  if (ruleId) {
-    activeDownloads.delete(delta.id);
-    await removeRule(ruleId);
-  }
+
+  const stored = await chrome.storage.session.get(DOWNLOAD_RULES_KEY);
+  const mappings = stored[DOWNLOAD_RULES_KEY] || {};
+  const key = String(delta.id);
+  const ruleId = mappings[key];
+  if (!ruleId) return;
+
+  delete mappings[key];
+  await chrome.storage.session.set({ [DOWNLOAD_RULES_KEY]: mappings });
+  await removeRule(ruleId);
 });
