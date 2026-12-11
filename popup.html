@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referer Video Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Referer Video Downloader</h1>
+    <p class="hint">Detect a video on this page or paste its URL.</p>
+    <label for="videoList">Detected videos</label>
+    <select id="videoList"><option value="">Scanning current tab…</option></select>
+    <label for="videoUrl">Video URL</label>
+    <input id="videoUrl" type="url" placeholder="https://cdn.example.com/video.mp4">
+    <label for="refererUrl">Referer (page URL)</label>
+    <input id="refererUrl" type="url" placeholder="https://example.com/watch">
+    <label for="filename">Save as (optional)</label>
+    <input id="filename" type="text" placeholder="video.mp4">
+    <button id="downloadBtn">Download video</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="footnote">Use only for media you own or are authorized to download. This does not bypass DRM or access controls.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
